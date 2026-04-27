@@ -1,0 +1,161 @@
+{
+  "name": "spread-sheet",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "87cbbaf5-0d75-4fbb-ad03-217e645846e8",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1fM2mpAXKz9X4mdgW2hA2CUvYZXSDIXknMGOoQSn3G4U",
+          "mode": "list",
+          "cachedResultName": "n8n-demo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fM2mpAXKz9X4mdgW2hA2CUvYZXSDIXknMGOoQSn3G4U/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fM2mpAXKz9X4mdgW2hA2CUvYZXSDIXknMGOoQSn3G4U/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        192,
+        0
+      ],
+      "id": "b8663f64-c0fc-4e93-abd6-19bc4b210261",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "67MwRohJIddZLEHz",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function parseAnyDate(value) {\n  // 1️⃣ Excel / Google Sheets serial number\n  if (typeof value === 'number') {\n    return new Date(Math.round((value - 25569) * 86400 * 1000));\n  }\n\n  // 2️⃣ Already a Date object\n  if (value instanceof Date) {\n    return value;\n  }\n\n  // 3️⃣ String formats\n  if (typeof value === 'string') {\n    value = value.trim();\n\n    // YYYY-MM-DD\n    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {\n      return new Date(value);\n    }\n\n    // DD/MM/YYYY or MM/DD/YYYY\n    if (/^\\d{1,2}\\/\\d{1,2}\\/\\d{4}$/.test(value)) {\n      const [a, b, c] = value.split('/').map(Number);\n\n      // Assume DD/MM/YYYY if day > 12\n      if (a > 12) {\n        return new Date(c, b - 1, a);\n      } else {\n        return new Date(c, a - 1, b);\n      }\n    }\n\n    // DD-MM-YYYY\n    if (/^\\d{1,2}-\\d{1,2}-\\d{4}$/.test(value)) {\n      const [d, m, y] = value.split('-').map(Number);\n      return new Date(y, m - 1, d);\n    }\n\n    // Text formats (Jan 2 2026, January 2, 2026)\n    const parsed = new Date(value);\n    if (!isNaN(parsed)) {\n      return parsed;\n    }\n  }\n\n  return null; // invalid date\n}\n\n// ===============================\n// MAIN LOGIC\n// ===============================\n\nconst today = new Date();\ntoday.setHours(0, 0, 0, 0);\n\nconst output = [];\n\nfor (const item of items) {\n  const rawDate = item.json['due date']; // exact column name\n  const due = parseAnyDate(rawDate);\n\n  if (!due) continue;\n\n  due.setHours(0, 0, 0, 0);\n\n  const diffDays = Math.round(\n    (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)\n  );\n\n  if (diffDays === 2 && item.json['reminder sent'] !== 'Yes') {\n    output.push(item);\n  }\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        0
+      ],
+      "id": "58193127-3c78-4d02-ad3b-167f53a9bb54",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "srajangowda88@gmail.com",
+        "subject": "⏰ Reminder: Task Due in 2 Days",
+        "message": "=<h3>⏰ Upcoming Task Reminder</h3>\n\n<table border=\"1\" cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:collapse;\">\n  <thead>\n    <tr style=\"background-color:#f2f2f2;\">\n      <th>Task Name</th>\n      <th>Due Date</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>{{ $json.name }}</td>\n      <td>{{ $json['due date'] }}</td>\n    </tr>\n  </tbody>\n</table>\n\n<br>\n<p style=\"font-size:12px;color:#666;\">\nThis is an automated reminder email.\n</p>\n",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        528,
+        0
+      ],
+      "id": "ddcb4e76-3b6f-4661-ba15-7d20049073f7",
+      "name": "Send a message",
+      "webhookId": "f3f94bbc-5a8a-4e51-9ced-9ca1176f8892",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "l8uRBilfbKWSnD5p",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Spread Sheet Remainder\n### Created By Srajan\n",
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        176
+      ],
+      "id": "be1a505e-8281-45d1-8809-e2df053ee332",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1197c5ef-1819-43c4-bc72-370ddb56ac96",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4f7f239a047d87baa6990f88413817562fe46748666eddcbbbe4b2ba5063e5ff"
+  },
+  "id": "5uXuGri5qnmS5E9B",
+  "tags": []
+}
